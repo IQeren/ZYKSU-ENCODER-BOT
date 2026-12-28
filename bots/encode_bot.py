@@ -1,6 +1,7 @@
 import io
 import os
 import tempfile
+import time
 
 from telegram import Update, InlineKeyboardButton, InlineKeyboardMarkup
 from telegram.ext import (
@@ -19,17 +20,21 @@ from core.encoders import TOOLS
 from core.fonts import S, N, banner
 
 
-async def _edit(q, text, reply_markup=None):
-    try:
-        await q.edit_message_text(text, reply_markup=reply_markup)
-    except Exception:
+async def _send_or_edit(update, context, text, reply_markup=None):
+    q = update.callback_query
+    if q:
         try:
-            await q.edit_message_caption(caption=text, reply_markup=reply_markup)
+            await q.message.delete()
         except Exception:
-            try:
-                await q.message.reply_text(text, reply_markup=reply_markup)
-            except Exception:
-                pass
+            pass
+    try:
+        await context.bot.send_message(
+            chat_id=update.effective_chat.id,
+            text=text,
+            reply_markup=reply_markup,
+        )
+    except Exception:
+        pass
 
 
 async def _gate(update, context):
@@ -66,8 +71,14 @@ def main_menu():
             InlineKeyboardButton("📖 " + S("HOW TO USE"), callback_data="menu_howto"),
         ],
         [
-            InlineKeyboardButton("📢 " + S("CHANNEL"), callback_data="menu_channel"),
-            InlineKeyboardButton("👨‍💻 " + S("DEVELOPER"), callback_data="menu_dev"),
+            InlineKeyboardButton(
+                "📢 " + S("CHANNEL"),
+                url=f"https://t.me/{CHANNEL_HANDLE.lstrip('@')}",
+            ),
+            InlineKeyboardButton(
+                "👨‍💻 " + S("DEVELOPER"),
+                url=f"https://t.me/{DEV_HANDLE.lstrip('@')}",
+            ),
         ],
     ]
     return InlineKeyboardMarkup(kb)
@@ -104,8 +115,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     db.add_user(user.id, user.username, user.first_name)
 
     if data == "back_home":
-        await _edit(
-            q,
+        await _send_or_edit(
+            update, context,
             f"{banner()}\n\n{N('CHOOSE AN OPTION')}",
             reply_markup=main_menu(),
         )
@@ -122,14 +133,14 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             kb.append([InlineKeyboardButton(
                 f"✅ {S('JOINED')}", callback_data="gate_check"
             )])
-            await _edit(
-                q,
+            await _send_or_edit(
+                update, context,
                 f"🔒 {S('STILL NOT JOINED')}\n{N(', '.join(missing))}",
                 reply_markup=InlineKeyboardMarkup(kb),
             )
             return
-        await _edit(
-            q,
+        await _send_or_edit(
+            update, context,
             f"{banner()}\n\n{N('CHOOSE AN OPTION')}",
             reply_markup=main_menu(),
         )
@@ -137,8 +148,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if data == "menu_encode":
         context.user_data["awaiting_file"] = True
-        await _edit(
-            q,
+        await _send_or_edit(
+            update, context,
             f"📤 {S('SEND YOUR PYTHON FILE')}\n\n{N('WAITING FOR FILE...')}",
             reply_markup=back_menu(),
         )
@@ -147,14 +158,25 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if data == "menu_status":
         rows = db.all_users()
         me = next((r for r in rows if r[0] == user.id), None)
-        count = me[3] if me else 0
-        total = db.total_encodes()
-        await _edit(
-            q,
+        total_mine = me[3] if me else 0
+        total_all = db.total_encodes()
+        today_start = int(time.time()) - 86400
+        today_mine = db.user_encodes_since(user.id, today_start)
+        today_all = db.encodes_since(today_start)
+        name = user.first_name or "USER"
+        uname = f"@{user.username}" if user.username else "—"
+        await _send_or_edit(
+            update, context,
             f"📊 {S('STATUS')}\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━\n"
-            f"{N('YOUR ENCODES')}: {N(str(count))}\n"
-            f"{N('TOTAL ENCODES')}: {N(str(total))}\n"
+            f"👤 {S('NAME')}: {N(name)}\n"
+            f"🆔 {S('USER ID')}: {user.id}\n"
+            f"🏷 {S('USERNAME')}: {uname}\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"📦 {N('YOUR ENCODES')}: {N(str(total_mine))}\n"
+            f"🌐 {N('TOTAL ENCODES')}: {N(str(total_all))}\n"
+            f"📅 {N('TODAY YOURS')}: {N(str(today_mine))}\n"
+            f"📅 {N('TODAY ALL')}: {N(str(today_all))}\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━",
             reply_markup=back_menu(),
         )
@@ -162,8 +184,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if data == "menu_admin":
         context.user_data["awaiting_admin_text"] = True
-        await _edit(
-            q,
+        await _send_or_edit(
+            update, context,
             f"✉️ {S('TEXT ADMIN')}\n\n"
             f"{N('SEND YOUR TEXT / PHOTO / VIDEO / FILE')}",
             reply_markup=back_menu(),
@@ -171,38 +193,26 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     if data == "menu_howto":
-        await _edit(
-            q,
+        await _send_or_edit(
+            update, context,
             f"📖 {S('HOW TO USE')}\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"🔐 {S('ENCODE')}\n"
             f"{N('1. PRESS ENCODE')}\n"
             f"{N('2. SEND YOUR .PY FILE')}\n"
             f"{N('3. PICK A TOOL')}\n"
             f"{N('4. ENC 1 ASKS FOR PASSWORD')}\n"
             f"{N('5. RECEIVE ENCODED FILE')}\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━\n"
-            f"{N('RUN THE ENCODED FILE WITH PYTHON')}",
-            reply_markup=back_menu(),
-        )
-        return
-
-    if data == "menu_channel":
-        await _edit(
-            q,
-            f"📢 {S('CHANNEL')}\n"
+            f"🧰 {S('TOOLS')}\n"
+            f"🔑 {N('ENC 1')} — {N('PASSWORD PROTECTED')}\n"
+            f"🔀 {N('ENC 2')} — {N('SHUFFLE BASE64')}\n"
+            f"🔢 {N('ENC 3')} — {N('DIGITS + SO FALLBACK')}\n"
+            f"⚙️ {N('ENC 4')} — {N('OMEGA FINAL BASE64')}\n"
+            f"😀 {N('EMOJI')} — {N('EMOJI ENCODED')}\n"
+            f"🔢 {N('NUMBER')} — {N('DIGITS OMEGA')}\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━\n"
-            f"{N('MAIN')}: {CHANNEL_HANDLE}\n"
-            f"{N('GC')}: {GC_HANDLE}",
-            reply_markup=back_menu(),
-        )
-        return
-
-    if data == "menu_dev":
-        await _edit(
-            q,
-            f"👨‍💻 {S('DEVELOPER')}\n"
-            f"━━━━━━━━━━━━━━━━━━━━━━━\n"
-            f"{DEV_HANDLE}",
+            f"▶️ {N('RUN THE ENCODED FILE WITH PYTHON')}",
             reply_markup=back_menu(),
         )
         return
@@ -211,12 +221,16 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         tool = data.split(":", 1)[1]
         ctx = context.user_data
         if ctx.get("src_path") is None:
-            await _edit(q, "⚠️ " + S("SEND A FILE FIRST"))
+            await _send_or_edit(update, context, "⚠️ " + S("SEND A FILE FIRST"))
             return
         if tool == "ENC 1":
             ctx["awaiting_pw"] = True
             ctx["pending_tool"] = "ENC 1"
-            await _edit(q, "🔑 " + S("SET PASSWORD"), reply_markup=back_menu())
+            await _send_or_edit(
+                update, context,
+                "🔑 " + S("SET PASSWORD"),
+                reply_markup=back_menu(),
+            )
             return
         await _do_encode(update, context, tool)
 
