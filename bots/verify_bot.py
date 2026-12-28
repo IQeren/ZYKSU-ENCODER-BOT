@@ -5,7 +5,7 @@ from telegram.ext import (
 from config import CHANNELS
 from core.verification import check_joined
 from core import database as db
-from core.fonts import S, N
+from core.fonts import S, N, banner
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -14,17 +14,19 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     missing = await check_joined(context.bot, user.id)
     if not missing:
         await update.message.reply_text(
-            f"{S('VERIFIED')}\n\n{N('OPEN ENCODER BOT AND PRESS /START')}"
+            f"✅ {S('VERIFIED')}\n\n{N('OPEN ENCODER BOT AND PRESS /START')}"
         )
         return
     kb = []
     for ch in missing:
         kb.append([InlineKeyboardButton(
-            S(f"JOIN {ch}"), url=f"https://t.me/{ch.lstrip('@')}"
+            f"📢 {S('JOIN ' + ch)}", url=f"https://t.me/{ch.lstrip('@')}"
         )])
-    kb.append([InlineKeyboardButton(S("JOINED"), callback_data="verify_check")])
+    kb.append([InlineKeyboardButton(
+        f"✅ {S('JOINED')}", callback_data="verify_check"
+    )])
     await update.message.reply_text(
-        f"{S('JOIN THESE CHANNELS')}\n\n{N('THEN PRESS JOINED')}",
+        f"🔒 {S('JOIN THESE CHANNELS')}\n\n{N('THEN PRESS JOINED')}",
         reply_markup=InlineKeyboardMarkup(kb),
     )
 
@@ -38,16 +40,18 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         kb = []
         for ch in missing:
             kb.append([InlineKeyboardButton(
-                S(f"JOIN {ch}"), url=f"https://t.me/{ch.lstrip('@')}"
+                f"📢 {S('JOIN ' + ch)}", url=f"https://t.me/{ch.lstrip('@')}"
             )])
-        kb.append([InlineKeyboardButton(S("JOINED"), callback_data="verify_check")])
+        kb.append([InlineKeyboardButton(
+            f"✅ {S('JOINED')}", callback_data="verify_check"
+        )])
         await q.edit_message_text(
-            f"{S('STILL NOT JOINED')}\n{N(', '.join(missing))}",
+            f"🔒 {S('STILL NOT JOINED')}\n{N(', '.join(missing))}",
             reply_markup=InlineKeyboardMarkup(kb),
         )
         return
     await q.edit_message_text(
-        f"{S('VERIFIED')}\n\n{N('OPEN ENCODER BOT AND PRESS /START')}"
+        f"✅ {S('VERIFIED')}\n\n{N('OPEN ENCODER BOT AND PRESS /START')}"
     )
 
 
