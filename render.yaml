@@ -5,6 +5,8 @@ services:
     plan: free
     healthCheckPath: /health
     envVars:
+      - key: PYTHONPATH
+        value: .
       - key: ENCODE_BOT_TOKEN
         sync: false
       - key: ADMIN_BOT_TOKEN
