@@ -1,0 +1,20 @@
+services:
+  - type: worker
+    name: zyksu-encoder-bot
+    runtime: docker
+    plan: free
+    envVars:
+      - key: ENCODE_BOT_TOKEN
+        sync: false
+      - key: ADMIN_BOT_TOKEN
+        sync: false
+      - key: VERIFY_BOT_TOKEN
+        sync: false
+      - key: PERSONAL_BOT_TOKEN
+        sync: false
+      - key: ADMIN_CHAT_ID
+        sync: false
+      - key: CHANNEL_1
+        value: "@zyksufirst"
+      - key: CHANNEL_2
+        value: "@zyksuchat"
