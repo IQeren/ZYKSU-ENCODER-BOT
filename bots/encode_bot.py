@@ -1,4 +1,3 @@
-import asyncio
 import io
 import os
 import tempfile
@@ -17,24 +16,26 @@ from core import database as db
 from core.verification import check_joined
 from core.helpers import count_lines_bytes, user_tag
 from core.encoders import TOOLS
-from core.fonts import S, N
+from core.fonts import S, N, banner
 
 
 async def _gate(update, context):
     user = update.effective_user
     if db.is_banned(user.id):
-        await update.effective_message.reply_text(S("YOU ARE BANNED"))
+        await update.effective_message.reply_text("⛔ " + S("YOU ARE BANNED"))
         return False
     missing = await check_joined(context.bot, user.id)
     if missing:
         kb = []
         for ch in missing:
             kb.append([InlineKeyboardButton(
-                S(f"JOIN {ch}"), url=f"https://t.me/{ch.lstrip('@')}"
+                f"📢 {S('JOIN ' + ch)}", url=f"https://t.me/{ch.lstrip('@')}"
             )])
-        kb.append([InlineKeyboardButton(S("JOINED"), callback_data="gate_check")])
+        kb.append([InlineKeyboardButton(
+            f"✅ {S('JOINED')}", callback_data="gate_check"
+        )])
         await update.effective_message.reply_text(
-            f"{S('JOIN THESE CHANNELS FIRST')}\n\n{N('THEN PRESS JOINED')}",
+            f"🔒 {S('JOIN THESE CHANNELS FIRST')}\n\n{N('THEN PRESS JOINED')}",
             reply_markup=InlineKeyboardMarkup(kb),
         )
         return False
@@ -43,16 +44,18 @@ async def _gate(update, context):
 
 def main_menu():
     kb = [
-        [InlineKeyboardButton(S("ENCODE"), callback_data="menu_encode")],
         [
-            InlineKeyboardButton(S("STATUS"), callback_data="menu_status"),
-            InlineKeyboardButton(S("TEXT ADMIN"), callback_data="menu_admin"),
+            InlineKeyboardButton("🔐 " + S("ENCODE"), callback_data="menu_encode"),
+            InlineKeyboardButton("📊 " + S("STATUS"), callback_data="menu_status"),
         ],
         [
-            InlineKeyboardButton(S("HOW TO USE"), callback_data="menu_howto"),
-            InlineKeyboardButton(S("CHANNEL"), callback_data="menu_channel"),
+            InlineKeyboardButton("✉️ " + S("TEXT ADMIN"), callback_data="menu_admin"),
+            InlineKeyboardButton("📖 " + S("HOW TO USE"), callback_data="menu_howto"),
         ],
-        [InlineKeyboardButton(S("DEVELOPER"), callback_data="menu_dev")],
+        [
+            InlineKeyboardButton("📢 " + S("CHANNEL"), callback_data="menu_channel"),
+            InlineKeyboardButton("👨‍💻 " + S("DEVELOPER"), callback_data="menu_dev"),
+        ],
     ]
     return InlineKeyboardMarkup(kb)
 
@@ -62,10 +65,21 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     db.add_user(user.id, user.username, user.first_name)
     if not await _gate(update, context):
         return
-    await update.message.reply_text(
-        f"{S('ZYKSU ENCODER BOT')}\n\n{N('CHOOSE AN OPTION')}",
-        reply_markup=main_menu(),
-    )
+
+    # user pfp ke saath banner
+    photos = await context.bot.get_user_profile_photos(user.id, limit=1)
+    caption = f"{banner()}\n\n👋 {N('WELCOME')}, {N(user.first_name or 'USER')}!"
+    if photos.total_count > 0:
+        await update.message.reply_photo(
+            photo=photos.photos[0][0].file_id,
+            caption=caption,
+            reply_markup=main_menu(),
+        )
+    else:
+        await update.message.reply_text(
+            caption,
+            reply_markup=main_menu(),
+        )
 
 
 async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -81,23 +95,27 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             kb = []
             for ch in missing:
                 kb.append([InlineKeyboardButton(
-                    S(f"JOIN {ch}"), url=f"https://t.me/{ch.lstrip('@')}"
+                    f"📢 {S('JOIN ' + ch)}", url=f"https://t.me/{ch.lstrip('@')}"
                 )])
-            kb.append([InlineKeyboardButton(S("JOINED"), callback_data="gate_check")])
+            kb.append([InlineKeyboardButton(
+                f"✅ {S('JOINED')}", callback_data="gate_check"
+            )])
             await q.edit_message_text(
-                f"{S('STILL NOT JOINED')}\n{N(', '.join(missing))}",
+                f"🔒 {S('STILL NOT JOINED')}\n{N(', '.join(missing))}",
                 reply_markup=InlineKeyboardMarkup(kb),
             )
             return
         await q.edit_message_text(
-            f"{S('VERIFIED')}\n\n{N('CHOOSE AN OPTION')}",
+            f"{banner()}\n\n{N('CHOOSE AN OPTION')}",
             reply_markup=main_menu(),
         )
         return
 
     if data == "menu_encode":
         context.user_data["awaiting_file"] = True
-        await q.edit_message_text(S("SEND YOUR PYTHON FILE"))
+        await q.edit_message_text(
+            f"📤 {S('SEND YOUR PYTHON FILE')}\n\n{N('WAITING FOR FILE...')}"
+        )
         return
 
     if data == "menu_status":
@@ -106,52 +124,63 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         count = me[3] if me else 0
         total = db.total_encodes()
         await q.edit_message_text(
-            f"{S('YOUR ENCODES')}: {N(str(count))}\n"
-            f"{S('TOTAL ENCODES')}: {N(str(total))}"
+            f"📊 {S('STATUS')}\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"{N('YOUR ENCODES')}: {N(str(count))}\n"
+            f"{N('TOTAL ENCODES')}: {N(str(total))}\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━"
         )
         return
 
     if data == "menu_admin":
         context.user_data["awaiting_admin_text"] = True
         await q.edit_message_text(
-            f"{S('TEXT ADMIN')}\n\n"
+            f"✉️ {S('TEXT ADMIN')}\n\n"
             f"{N('SEND YOUR TEXT / PHOTO / VIDEO / FILE')}"
         )
         return
 
     if data == "menu_howto":
         await q.edit_message_text(
-            f"{S('HOW TO USE')}\n\n"
+            f"📖 {S('HOW TO USE')}\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"{N('1. PRESS ENCODE')}\n"
             f"{N('2. SEND YOUR .PY FILE')}\n"
             f"{N('3. PICK A TOOL')}\n"
             f"{N('4. ENC 1 ASKS FOR PASSWORD')}\n"
-            f"{N('5. RECEIVE ENCODED FILE')}\n\n"
+            f"{N('5. RECEIVE ENCODED FILE')}\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"{N('RUN THE ENCODED FILE WITH PYTHON')}"
         )
         return
 
     if data == "menu_channel":
         await q.edit_message_text(
-            f"{S('CHANNEL')}: {CHANNEL_HANDLE}\n"
-            f"{S('GC')}: {GC_HANDLE}"
+            f"📢 {S('CHANNEL')}\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"{N('MAIN')}: {CHANNEL_HANDLE}\n"
+            f"{N('GC')}: {GC_HANDLE}"
         )
         return
 
     if data == "menu_dev":
-        await q.edit_message_text(f"{S('DEVELOPER')}: {DEV_HANDLE}")
+        await q.edit_message_text(
+            f"👨‍💻 {S('DEVELOPER')}\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"{DEV_HANDLE}"
+        )
         return
 
     if data.startswith("tool:"):
         tool = data.split(":", 1)[1]
         ctx = context.user_data
         if ctx.get("src_path") is None:
-            await q.edit_message_text(S("SEND A FILE FIRST"))
+            await q.edit_message_text("⚠️ " + S("SEND A FILE FIRST"))
             return
         if tool == "ENC 1":
             ctx["awaiting_pw"] = True
             ctx["pending_tool"] = "ENC 1"
-            await q.edit_message_text(S("SET PASSWORD"))
+            await q.edit_message_text("🔑 " + S("SET PASSWORD"))
             return
         await _do_encode(update, context, tool)
 
@@ -160,19 +189,19 @@ async def on_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     db.add_user(user.id, user.username, user.first_name)
     if db.is_banned(user.id):
-        await update.message.reply_text(S("YOU ARE BANNED"))
+        await update.message.reply_text("⛔ " + S("YOU ARE BANNED"))
         return
     if not context.user_data.get("awaiting_file"):
-        await update.message.reply_text(S("PRESS /START FIRST"))
+        await update.message.reply_text("⚠️ " + S("PRESS /START FIRST"))
         return
     doc = update.message.document
     if not doc or not doc.file_name.endswith(".py"):
-        await update.message.reply_text(S("ONLY .PY FILES SUPPORTED"))
+        await update.message.reply_text("⚠️ " + S("ONLY .PY FILES SUPPORTED"))
         return
     f = await doc.get_file()
     data = bytes(await f.download_as_bytearray())
     if len(data) > 2 * 1024 * 1024:
-        await update.message.reply_text(S("FILE TOO LARGE (MAX 2MB)"))
+        await update.message.reply_text("⚠️ " + S("FILE TOO LARGE (MAX 2MB)"))
         return
     tmp = tempfile.NamedTemporaryFile(delete=False, suffix=".py")
     tmp.write(data)
@@ -183,7 +212,11 @@ async def on_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     kb = [[InlineKeyboardButton(S(t), callback_data=f"tool:{t}")] for t in TOOLS]
     await update.message.reply_text(
-        f"{S('FILE RECEIVED')}\n{N(doc.file_name)}\n\n{N('CHOOSE TOOL')}",
+        f"📁 {S('FILE RECEIVED')}\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"📄 {doc.file_name}\n"
+        f"━━━━━━━━━━━━━━━━━━━━━━━\n"
+        f"🎯 {S('CHOOSE TOOL')}",
         reply_markup=InlineKeyboardMarkup(kb),
     )
 
@@ -202,7 +235,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.delete()
         except Exception:
             pass
-        await update.message.reply_text(S("CONFIRM PASSWORD"))
+        await update.message.reply_text("🔑 " + S("CONFIRM PASSWORD"))
         return
     if ctx.get("awaiting_pw_confirm"):
         if update.message.text != ctx.get("pw"):
@@ -212,7 +245,7 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
             except Exception:
                 pass
             await update.message.reply_text(
-                f"{S('PASSWORDS DO NOT MATCH')}\n\n{N('PRESS /START AND TRY AGAIN')}"
+                f"❌ {S('PASSWORDS DO NOT MATCH')}\n\n{N('PRESS /START AND TRY AGAIN')}"
             )
             return
         ctx["awaiting_pw_confirm"] = False
@@ -231,7 +264,7 @@ async def _forward_to_admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
     from telegram import Bot
     admin_bot = Bot(ADMIN_BOT_TOKEN)
 
-    header = f"FROM {user_tag(user.id, user.username, user.first_name)}"
+    header = f"✉️ FROM {user_tag(user.id, user.username, user.first_name)}"
     msg = update.message
     try:
         if msg.text:
@@ -253,9 +286,9 @@ async def _forward_to_admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
         else:
             await admin_bot.send_message(ADMIN_CHAT_ID, header)
-        await update.message.reply_text(S("SENT TO ADMIN"))
+        await update.message.reply_text("✅ " + S("SENT TO ADMIN"))
     except Exception as e:
-        await update.message.reply_text(f"{S('FAILED')}: {e}")
+        await update.message.reply_text(f"❌ {S('FAILED')}: {e}")
 
 
 async def _do_encode(update, context, tool):
@@ -263,7 +296,7 @@ async def _do_encode(update, context, tool):
     src_path = ctx.get("src_path")
     src_name = ctx.get("src_name", "file.py")
     if not src_path or not os.path.isfile(src_path):
-        await update.effective_message.reply_text(S("FILE MISSING, SEND AGAIN"))
+        await update.effective_message.reply_text("⚠️ " + S("FILE MISSING, SEND AGAIN"))
         return
 
     with open(src_path, "rb") as f:
@@ -278,7 +311,7 @@ async def _do_encode(update, context, tool):
     try:
         wrapper = mod.encode(source, pw)
     except Exception as e:
-        await update.effective_message.reply_text(f"{S('ENCODE FAILED')}: {e}")
+        await update.effective_message.reply_text(f"❌ {S('ENCODE FAILED')}: {e}")
         return
 
     lines, bytes_ = count_lines_bytes(wrapper.encode("utf-8"))
@@ -294,10 +327,14 @@ async def _do_encode(update, context, tool):
         document=bio,
         filename=out_name,
         caption=(
-            f"{S('TOOL')}: {N(tool)} ({N(name)})\n"
-            f"{S('LINES')}: {N(str(lines))}\n"
-            f"{S('BYTES')}: {N(str(bytes_))}\n"
-            f"{S('FILE')}: {out_name}"
+            f"✅ {S('ENCODING COMPLETED')}\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━\n"
+            f"🎯 {S('TOOL')}: {N(tool)}\n"
+            f"📝 {S('NAME')}: {N(name)}\n"
+            f"📄 {S('LINES')}: {N(str(lines))}\n"
+            f"💾 {S('BYTES')}: {N(str(bytes_))}\n"
+            f"📁 {S('FILE')}: {out_name}\n"
+            f"━━━━━━━━━━━━━━━━━━━━━━━"
         ),
     )
 
