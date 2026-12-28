@@ -19,6 +19,19 @@ from core.encoders import TOOLS
 from core.fonts import S, N, banner
 
 
+async def _edit(q, text, reply_markup=None):
+    try:
+        await q.edit_message_text(text, reply_markup=reply_markup)
+    except Exception:
+        try:
+            await q.edit_message_caption(caption=text, reply_markup=reply_markup)
+        except Exception:
+            try:
+                await q.message.reply_text(text, reply_markup=reply_markup)
+            except Exception:
+                pass
+
+
 async def _gate(update, context):
     user = update.effective_user
     if db.is_banned(user.id):
@@ -66,7 +79,6 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not await _gate(update, context):
         return
 
-    # user pfp ke saath banner
     photos = await context.bot.get_user_profile_photos(user.id, limit=1)
     caption = f"{banner()}\n\n👋 {N('WELCOME')}, {N(user.first_name or 'USER')}!"
     if photos.total_count > 0:
@@ -76,10 +88,7 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
             reply_markup=main_menu(),
         )
     else:
-        await update.message.reply_text(
-            caption,
-            reply_markup=main_menu(),
-        )
+        await update.message.reply_text(caption, reply_markup=main_menu())
 
 
 async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -100,12 +109,14 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             kb.append([InlineKeyboardButton(
                 f"✅ {S('JOINED')}", callback_data="gate_check"
             )])
-            await q.edit_message_text(
+            await _edit(
+                q,
                 f"🔒 {S('STILL NOT JOINED')}\n{N(', '.join(missing))}",
                 reply_markup=InlineKeyboardMarkup(kb),
             )
             return
-        await q.edit_message_text(
+        await _edit(
+            q,
             f"{banner()}\n\n{N('CHOOSE AN OPTION')}",
             reply_markup=main_menu(),
         )
@@ -113,7 +124,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if data == "menu_encode":
         context.user_data["awaiting_file"] = True
-        await q.edit_message_text(
+        await _edit(
+            q,
             f"📤 {S('SEND YOUR PYTHON FILE')}\n\n{N('WAITING FOR FILE...')}"
         )
         return
@@ -123,7 +135,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         me = next((r for r in rows if r[0] == user.id), None)
         count = me[3] if me else 0
         total = db.total_encodes()
-        await q.edit_message_text(
+        await _edit(
+            q,
             f"📊 {S('STATUS')}\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"{N('YOUR ENCODES')}: {N(str(count))}\n"
@@ -134,14 +147,16 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
     if data == "menu_admin":
         context.user_data["awaiting_admin_text"] = True
-        await q.edit_message_text(
+        await _edit(
+            q,
             f"✉️ {S('TEXT ADMIN')}\n\n"
             f"{N('SEND YOUR TEXT / PHOTO / VIDEO / FILE')}"
         )
         return
 
     if data == "menu_howto":
-        await q.edit_message_text(
+        await _edit(
+            q,
             f"📖 {S('HOW TO USE')}\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"{N('1. PRESS ENCODE')}\n"
@@ -155,7 +170,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     if data == "menu_channel":
-        await q.edit_message_text(
+        await _edit(
+            q,
             f"📢 {S('CHANNEL')}\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"{N('MAIN')}: {CHANNEL_HANDLE}\n"
@@ -164,7 +180,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     if data == "menu_dev":
-        await q.edit_message_text(
+        await _edit(
+            q,
             f"👨‍💻 {S('DEVELOPER')}\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"{DEV_HANDLE}"
@@ -175,12 +192,12 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         tool = data.split(":", 1)[1]
         ctx = context.user_data
         if ctx.get("src_path") is None:
-            await q.edit_message_text("⚠️ " + S("SEND A FILE FIRST"))
+            await _edit(q, "⚠️ " + S("SEND A FILE FIRST"))
             return
         if tool == "ENC 1":
             ctx["awaiting_pw"] = True
             ctx["pending_tool"] = "ENC 1"
-            await q.edit_message_text("🔑 " + S("SET PASSWORD"))
+            await _edit(q, "🔑 " + S("SET PASSWORD"))
             return
         await _do_encode(update, context, tool)
 
