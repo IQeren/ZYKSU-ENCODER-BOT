@@ -73,6 +73,11 @@ def main_menu():
     return InlineKeyboardMarkup(kb)
 
 
+def back_menu():
+    kb = [[InlineKeyboardButton("🔙 " + S("BACK"), callback_data="back_home")]]
+    return InlineKeyboardMarkup(kb)
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = update.effective_user
     db.add_user(user.id, user.username, user.first_name)
@@ -97,6 +102,14 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     data = q.data
     user = q.from_user
     db.add_user(user.id, user.username, user.first_name)
+
+    if data == "back_home":
+        await _edit(
+            q,
+            f"{banner()}\n\n{N('CHOOSE AN OPTION')}",
+            reply_markup=main_menu(),
+        )
+        return
 
     if data == "gate_check":
         missing = await check_joined(context.bot, user.id)
@@ -126,7 +139,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         context.user_data["awaiting_file"] = True
         await _edit(
             q,
-            f"📤 {S('SEND YOUR PYTHON FILE')}\n\n{N('WAITING FOR FILE...')}"
+            f"📤 {S('SEND YOUR PYTHON FILE')}\n\n{N('WAITING FOR FILE...')}",
+            reply_markup=back_menu(),
         )
         return
 
@@ -141,7 +155,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"{N('YOUR ENCODES')}: {N(str(count))}\n"
             f"{N('TOTAL ENCODES')}: {N(str(total))}\n"
-            f"━━━━━━━━━━━━━━━━━━━━━━━"
+            f"━━━━━━━━━━━━━━━━━━━━━━━",
+            reply_markup=back_menu(),
         )
         return
 
@@ -150,7 +165,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await _edit(
             q,
             f"✉️ {S('TEXT ADMIN')}\n\n"
-            f"{N('SEND YOUR TEXT / PHOTO / VIDEO / FILE')}"
+            f"{N('SEND YOUR TEXT / PHOTO / VIDEO / FILE')}",
+            reply_markup=back_menu(),
         )
         return
 
@@ -165,7 +181,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"{N('4. ENC 1 ASKS FOR PASSWORD')}\n"
             f"{N('5. RECEIVE ENCODED FILE')}\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━\n"
-            f"{N('RUN THE ENCODED FILE WITH PYTHON')}"
+            f"{N('RUN THE ENCODED FILE WITH PYTHON')}",
+            reply_markup=back_menu(),
         )
         return
 
@@ -175,7 +192,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             f"📢 {S('CHANNEL')}\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━\n"
             f"{N('MAIN')}: {CHANNEL_HANDLE}\n"
-            f"{N('GC')}: {GC_HANDLE}"
+            f"{N('GC')}: {GC_HANDLE}",
+            reply_markup=back_menu(),
         )
         return
 
@@ -184,7 +202,8 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
             q,
             f"👨‍💻 {S('DEVELOPER')}\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━\n"
-            f"{DEV_HANDLE}"
+            f"{DEV_HANDLE}",
+            reply_markup=back_menu(),
         )
         return
 
@@ -197,7 +216,7 @@ async def on_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         if tool == "ENC 1":
             ctx["awaiting_pw"] = True
             ctx["pending_tool"] = "ENC 1"
-            await _edit(q, "🔑 " + S("SET PASSWORD"))
+            await _edit(q, "🔑 " + S("SET PASSWORD"), reply_markup=back_menu())
             return
         await _do_encode(update, context, tool)
 
@@ -228,6 +247,7 @@ async def on_file(update: Update, context: ContextTypes.DEFAULT_TYPE):
     context.user_data["awaiting_file"] = False
 
     kb = [[InlineKeyboardButton(S(t), callback_data=f"tool:{t}")] for t in TOOLS]
+    kb.append([InlineKeyboardButton("🔙 " + S("BACK"), callback_data="back_home")])
     await update.message.reply_text(
         f"📁 {S('FILE RECEIVED')}\n"
         f"━━━━━━━━━━━━━━━━━━━━━━━\n"
@@ -252,7 +272,10 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await update.message.delete()
         except Exception:
             pass
-        await update.message.reply_text("🔑 " + S("CONFIRM PASSWORD"))
+        await update.message.reply_text(
+            "🔑 " + S("CONFIRM PASSWORD"),
+            reply_markup=back_menu(),
+        )
         return
     if ctx.get("awaiting_pw_confirm"):
         if update.message.text != ctx.get("pw"):
@@ -262,7 +285,8 @@ async def on_text(update: Update, context: ContextTypes.DEFAULT_TYPE):
             except Exception:
                 pass
             await update.message.reply_text(
-                f"❌ {S('PASSWORDS DO NOT MATCH')}\n\n{N('PRESS /START AND TRY AGAIN')}"
+                f"❌ {S('PASSWORDS DO NOT MATCH')}\n\n{N('PRESS /START AND TRY AGAIN')}",
+                reply_markup=back_menu(),
             )
             return
         ctx["awaiting_pw_confirm"] = False
@@ -303,7 +327,10 @@ async def _forward_to_admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
             )
         else:
             await admin_bot.send_message(ADMIN_CHAT_ID, header)
-        await update.message.reply_text("✅ " + S("SENT TO ADMIN"))
+        await update.message.reply_text(
+            "✅ " + S("SENT TO ADMIN"),
+            reply_markup=back_menu(),
+        )
     except Exception as e:
         await update.message.reply_text(f"❌ {S('FAILED')}: {e}")
 
@@ -353,6 +380,7 @@ async def _do_encode(update, context, tool):
             f"📁 {S('FILE')}: {out_name}\n"
             f"━━━━━━━━━━━━━━━━━━━━━━━"
         ),
+        reply_markup=back_menu(),
     )
 
     db.log_encode(user.id, tool, out_name, lines, bytes_)
