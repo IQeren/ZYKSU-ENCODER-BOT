@@ -20,10 +20,19 @@ SANS = {
 
 
 def S(text: str) -> str:
-    """serif bold uppercase — headings, buttons."""
     return "".join(SERIF.get(ch.upper(), ch) for ch in text)
 
 
 def N(text: str) -> str:
-    """sans bold uppercase — body, labels."""
     return "".join(SANS.get(ch.upper(), ch) for ch in text)
+
+
+def banner() -> str:
+    return (
+        "╔════════ 〔 ✦ 〕 ════════╗\n"
+        "      𝐙𝐘𝐊𝐒𝐔 𝐄𝐍𝐂𝐎𝐃𝐄𝐑 𝐁𝐎𝐓\n"
+        "╚════════ 〔 ✦ 〕 ════════╝\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━\n"
+        "   𝗣𝗬𝗧𝗛𝗢𝗡 𝗙𝗜𝗟𝗘𝗦 𝗘𝗡𝗖𝗢𝗗𝗘𝗥 𝗕𝗢𝗧\n"
+        "━━━━━━━━━━━━━━━━━━━━━━━"
+    )
