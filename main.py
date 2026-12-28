@@ -1,5 +1,7 @@
 import asyncio
 import logging
+import os
+from aiohttp import web
 from telegram.ext import Application
 
 from config import (
@@ -15,6 +17,8 @@ logging.basicConfig(
 logging.getLogger("httpx").setLevel(logging.WARNING)
 log = logging.getLogger("zyksu")
 
+PORT = int(os.getenv("PORT", "8080"))
+
 
 async def run_bot(name, token, build_fn):
     app = Application.builder().token(token).build()
@@ -26,6 +30,10 @@ async def run_bot(name, token, build_fn):
     return app
 
 
+async def health(request):
+    return web.Response(text="ok")
+
+
 async def main():
     apps = []
     apps.append(await run_bot("encode", ENCODE_BOT_TOKEN, encode_bot.register))
@@ -33,9 +41,20 @@ async def main():
     apps.append(await run_bot("verify", VERIFY_BOT_TOKEN, verify_bot.register))
     apps.append(await run_bot("personal", PERSONAL_BOT_TOKEN, personal_bot.register))
     log.info("all 4 bots running")
+
+    server = web.Application()
+    server.router.add_get("/", health)
+    server.router.add_get("/health", health)
+    runner = web.AppRunner(server)
+    await runner.setup()
+    site = web.TCPSite(runner, "0.0.0.0", PORT)
+    await site.start()
+    log.info(f"health server on port {PORT}")
+
     try:
         await asyncio.Event().wait()
     finally:
+        await runner.cleanup()
         for a in apps:
             await a.updater.stop()
             await a.stop()
